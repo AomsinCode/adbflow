@@ -1,0 +1,21 @@
+# Runtime data (created and rewritten by the app; root files only, so the
+# shipped template library at templates/flows.json is versioned)
+/flows.json
+/runs.json
+/variables.json
+/settings.json
+
+# Logs and process ids
+*.log
+server.pid
+*.pid
+
+# Release archives and dev screenshots
+*.zip
+*.tar.gz
+screenshot-*.png
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+node_modules/

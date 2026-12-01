@@ -1,0 +1,32 @@
+{
+  "name": "adbflow",
+  "version": "2.0.0",
+  "description": "Offline, dependency-free ADB workflow automation for Android: visual flows (triggers, conditions, actions), 276 ready-made templates, and mirror/apps/files/logcat/shell tools in one local web UI.",
+  "type": "module",
+  "license": "MIT",
+  "author": "AomsinCode",
+  "homepage": "https://github.com/AomsinCode/adbflow",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AomsinCode/adbflow.git"
+  },
+  "bugs": {
+    "url": "https://github.com/AomsinCode/adbflow/issues"
+  },
+  "keywords": [
+    "adb",
+    "android",
+    "automation",
+    "workflow",
+    "tasker",
+    "automate",
+    "offline"
+  ],
+  "engines": { "node": ">=20.12" },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "templates": "node tools/gen-templates.mjs",
+    "health": "node -e \"fetch('http://127.0.0.1:8790/api/health').then(r=>r.json()).then(j=>console.log(JSON.stringify(j,null,2)))\""
+  }
+}

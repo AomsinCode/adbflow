@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#1565c0" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231565c0'/%3E%3Cpath d='M8 22 16 8l8 14' fill='none' stroke='white' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E" />
+<link rel="apple-touch-icon" href="/icon-192.png" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<meta name="application-name" content="AdbFlow" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="AdbFlow" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="description" content="Build ADB automation flows visually and drive Android devices from this PC. No phone app, no root needed for most actions." />
+<title>AdbFlow — Automation</title>
+<link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="nav-open">
+<header class="appbar">
+  <button id="btnMenu" class="icon-btn" aria-label="Menu" title="Menu">☰</button>
+  <div class="brand">AdbFlow</div>
+  <div class="appbar-status" id="adbStatus">checking adb…</div>
+  <button id="btnInstall" class="icon-btn hidden" title="Install AdbFlow on this device" aria-label="Install AdbFlow">⤓</button>
+  <button id="btnRefreshDevices" class="icon-btn" title="Refresh devices" aria-label="Refresh devices">⟳</button>
+  <button id="btnSettings" class="icon-btn" title="Settings" aria-label="Settings">⚙</button>
+</header>
+
+<div id="navScrim" class="scrim"></div>
+
+<div class="shell">
+  <aside id="navDrawer" class="drawer">
+    <nav class="drawer-nav">
+      <button class="tab active" data-tab="flows" data-icon="▤">Flows</button>
+      <button class="tab" data-tab="builder" data-icon="◈">Builder</button>
+      <button class="tab" data-tab="runs" data-icon="✓">Runs</button>
+      <button class="tab" data-tab="variables" data-icon="⚑">Variables</button>
+      <button class="tab" data-tab="templates" data-icon="⧉">Templates</button>
+      <div class="drawer-title">Device tools</div>
+      <button class="tab" data-tab="mirror" data-icon="▢">Mirror</button>
+      <button class="tab" data-tab="apps" data-icon="☰">Apps</button>
+      <button class="tab" data-tab="files" data-icon="⇅">Files</button>
+      <button class="tab" data-tab="logcat" data-icon="⌨">Logcat</button>
+      <button class="tab" data-tab="shell" data-icon="›_">Shell</button>
+      <button class="tab" data-tab="info" data-icon="i">Device info</button>
+
+      <div class="drawer-title">Help</div>
+      <button class="tab" data-tab="guide" data-icon="?">Guide</button>
+      <button id="btnInstallHint" class="tab" data-icon="⤓">Install app</button>
+    </nav>
+
+    <div class="drawer-section">
+      <h3>Devices</h3>
+      <div id="deviceList" class="device-list"></div>
+    </div>
+
+    <div class="drawer-section">
+      <h4>Wireless</h4>
+      <button id="btnPair" class="primary btn-wide">Pair device…</button>
+      <div id="wirelessMsg" class="msg"></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <!-- Flows list -->
+    <section class="tabpane active" data-tab="flows">
+      <div class="toolbar">
+        <button id="btnNewFlow" class="primary">New flow</button>
+        <button id="btnRefreshFlows">Refresh</button>
+        <label class="btn" for="importFlowFile">Import JSON</label>
+        <input id="importFlowFile" type="file" accept="application/json,.json" hidden />
+      </div>
+      <div id="flowsList" class="flows-list"></div>
+    </section>
+
+    <!-- Builder -->
+    <section class="tabpane" data-tab="builder">
+      <div class="builder">
+        <div class="palette">
+          <div class="msg">Click an item to add it, or drag it onto the canvas.</div>
+          <h4>Triggers</h4>
+          <div class="palette-list">
+            <div class="palette-item" draggable="true" data-type="trigger" data-subtype="manual">Manual</div>
+            <div class="palette-item" draggable="true" data-type="trigger" data-subtype="interval">Interval</div>
+            <div class="palette-item" draggable="true" data-type="trigger" data-subtype="daily">Daily time</div>
+            <div class="palette-item" draggable="true" data-type="trigger" data-subtype="device_connect">Device connect</div>
+            <div class="palette-item" draggable="true" data-type="trigger" data-subtype="device_disconnect">Device disconnect</div>
+            <div class="palette-item" draggable="true" data-type="trigger" data-subtype="battery_below">Battery below</div>
+            <div class="palette-item" draggable="true" data-type="trigger" data-subtype="boot">Boot completed</div>
+            <div class="palette-item" draggable="true" data-type="trigger" data-subtype="screen_on">Screen on</div>
+            <div class="palette-item" draggable="true" data-type="trigger" data-subtype="screen_off">Screen off</div>
+            <div class="palette-item" draggable="true" data-type="trigger" data-subtype="app_foreground">App in foreground</div>
+            <div class="palette-item" draggable="true" data-type="trigger" data-subtype="notification">Notification</div>
+            <div class="palette-item" draggable="true" data-type="trigger" data-subtype="sms">SMS received</div>
+            <div class="palette-item" draggable="true" data-type="trigger" data-subtype="call">Incoming call</div>
+            <div class="palette-item" draggable="true" data-type="trigger" data-subtype="file_change">File changed</div>
+          </div>
+          <h4>Actions</h4>
+          <div class="palette-list">
+            <div class="palette-item" draggable="true" data-node="shell">Shell</div>
+            <div class="palette-item" draggable="true" data-node="tap">Tap</div>
+            <div class="palette-item" draggable="true" data-node="swipe">Swipe</div>
+            <div class="palette-item" draggable="true" data-node="text">Text input</div>
+            <div class="palette-item" draggable="true" data-node="key">Key event</div>
+            <div class="palette-item" draggable="true" data-node="launch_app">Launch app</div>
+            <div class="palette-item" draggable="true" data-node="stop_app">Stop app</div>
+            <div class="palette-item" draggable="true" data-node="install_apk">Install app (APK)</div>
+            <div class="palette-item" draggable="true" data-node="uninstall_app">Uninstall app</div>
+            <div class="palette-item" draggable="true" data-node="screenshot">Screenshot</div>
+            <div class="palette-item" draggable="true" data-node="push_file">Push file</div>
+            <div class="palette-item" draggable="true" data-node="pull_file">Pull file</div>
+            <div class="palette-item" draggable="true" data-node="wifi_toggle">Wi-Fi toggle</div>
+            <div class="palette-item" draggable="true" data-node="airplane_toggle">Airplane toggle</div>
+            <div class="palette-item" draggable="true" data-node="volume">Volume</div>
+            <div class="palette-item" draggable="true" data-node="brightness">Brightness</div>
+            <div class="palette-item" draggable="true" data-node="notify">Notify (device)</div>
+            <div class="palette-item" draggable="true" data-node="toast_pc">Toast (PC)</div>
+            <div class="palette-item" draggable="true" data-node="http_request">HTTP request</div>
+            <div class="palette-item" draggable="true" data-node="set_var">Set variable</div>
+            <div class="palette-item" draggable="true" data-node="delay">Delay</div>
+            <div class="palette-item" draggable="true" data-node="log">Log</div>
+            <div class="palette-item" draggable="true" data-node="reboot">Reboot</div>
+            <div class="palette-item" draggable="true" data-node="clear_cache">Clear cache</div>
+            <div class="palette-item" draggable="true" data-node="ai_prompt">AI prompt</div>
+          </div>
+          <h4>Logic</h4>
+          <div class="palette-list">
+            <div class="palette-item" draggable="true" data-node="condition">Condition (if)</div>
+            <div class="palette-item" draggable="true" data-node="loop">Loop / for each</div>
+            <div class="palette-item" draggable="true" data-node="loop_end">Loop end</div>
+            <div class="palette-item" draggable="true" data-node="run_flow">Run another flow</div>
+            <div class="palette-item" draggable="true" data-node="end">End</div>
+          </div>
+          <h4>Plugins</h4>
+          <div id="pluginPalette" class="palette-list"><div class="msg">Loading…</div></div>
+          <button id="btnReloadPlugins">Reload plugins</button>
+        </div>
+
+        <div class="canvas-wrap">
+          <div class="builder-toolbar">
+            <input id="builderName" placeholder="Flow name" />
+            <label>Scope
+              <select id="builderScope"><option value="selected">Selected device</option><option value="all">All devices</option></select>
+            </label>
+            <label>Trigger
+              <select id="builderTriggerType">
+                <option value="manual">Manual</option>
+                <option value="interval">Interval</option>
+                <option value="daily">Daily time</option>
+                <option value="cron">Cron schedule</option>
+                <option value="device_connect">Device connect</option>
+                <option value="device_disconnect">Device disconnect</option>
+                <option value="battery_below">Battery below</option>
+                <option value="boot">Boot completed</option>
+                <option value="screen_on">Screen on</option>
+                <option value="screen_off">Screen off</option>
+                <option value="app_foreground">App in foreground</option>
+                <option value="notification">Notification</option>
+                <option value="sms">SMS received</option>
+                <option value="call">Incoming call</option>
+                <option value="file_change">File changed</option>
+              </select>
+            </label>
+            <input id="builderTriggerEvery" placeholder="every ms" inputmode="numeric" />
+            <input id="builderTriggerTime" placeholder="HH:MM" />
+            <input id="builderTriggerCron" placeholder="cron: */15 * * * *" />
+            <input id="builderTriggerThreshold" placeholder="battery %" inputmode="numeric" />
+            <label class="chk"><input id="builderShotOnError" type="checkbox" /> Screenshot on failure</label>
+            <button id="btnSaveFlow" class="primary">Save</button>
+            <button id="btnRunFlow">Run</button>
+            <button id="btnStopFlow">Stop</button>
+            <button id="btnExportFlow">Export JSON</button>
+            <button id="btnClearCanvas">Clear</button>
+          </div>
+          <div id="canvas" class="canvas">
+            <svg id="edges" class="edges"></svg>
+          </div>
+          <div class="console" id="builderConsole"></div>
+        </div>
+
+        <div class="inspector">
+          <h4>Inspector</h4>
+          <div id="inspectorBody" class="msg">Select a node.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Runs -->
+    <section class="tabpane" data-tab="runs">
+      <div class="toolbar">
+        <button id="btnRefreshRuns">Refresh</button>
+        <button id="btnClearRuns" class="danger">Clear runs</button>
+      </div>
+      <div id="runsList" class="runs-list"></div>
+    </section>
+
+    <!-- Variables -->
+    <section class="tabpane" data-tab="variables">
+      <div class="toolbar">
+        <input id="varKey" placeholder="key" />
+        <input id="varValue" placeholder="value" />
+        <button id="btnSetVar" class="primary">Set</button>
+        <button id="btnRefreshVars">Refresh</button>
+      </div>
+      <pre id="varsOut"></pre>
+    </section>
+
+    <!-- Templates -->
+    <section class="tabpane" data-tab="templates">
+      <div class="toolbar tpl-tools">
+        <button id="btnLoadTemplates">Reload templates</button>
+        <input id="tplSearch" type="search" placeholder="Search templates…" aria-label="Search templates" />
+        <select id="tplCategory" aria-label="Template category"><option value="">All categories</option></select>
+        <span id="tplCount" class="tpl-count"></span>
+      </div>
+      <div id="templatesList" class="templates-list"></div>
+    </section>
+
+    <!-- Mirror -->
+    <section class="tabpane" data-tab="mirror">
+      <div class="mirror-toolbar">
+        <span id="currentDevice">No device selected</span>
+        <label>Poll ms <input id="pollMs" type="number" min="200" max="5000" style="width:82px" /></label>
+        <button id="btnScreenshot">Screenshot</button>
+      </div>
+      <div class="mirror-area" id="mirrorArea">
+        <img id="mirror" alt="device screen" />
+        <div id="mirrorPlaceholder" class="placeholder">Select a device to start mirroring</div>
+      </div>
+      <div class="input-bar">
+        <button data-key="KEYCODE_BACK">Back</button>
+        <button data-key="KEYCODE_HOME">Home</button>
+        <button data-key="KEYCODE_APP_SWITCH">Recents</button>
+        <button data-key="KEYCODE_VOLUME_UP">Vol+</button>
+        <button data-key="KEYCODE_VOLUME_DOWN">Vol-</button>
+        <button data-key="KEYCODE_POWER">Power</button>
+        <input id="textInput" placeholder="text to type" />
+        <button id="btnType">Type</button>
+      </div>
+    </section>
+
+    <!-- Apps -->
+    <section class="tabpane" data-tab="apps">
+      <div class="toolbar">
+        <button id="btnLoadApps">Load apps</button>
+      </div>
+      <div class="toolbar">
+        <input id="apkFile" type="file" accept=".apk,application/vnd.android.package-archive" />
+        <button id="btnInstallApk" class="primary">Install APK</button>
+      </div>
+      <div class="toolbar">
+        <input id="uninstallPkg" placeholder="package name to uninstall" />
+        <button id="btnUninstall" class="danger">Uninstall</button>
+      </div>
+      <div id="appsMsg" class="msg"></div>
+      <ul id="appsList" class="list"></ul>
+    </section>
+
+    <!-- Files -->
+    <section class="tabpane" data-tab="files">
+      <div class="toolbar">
+        <input id="remotePath" value="/sdcard" />
+        <button id="btnListFiles">List</button>
+      </div>
+      <div class="toolbar">
+        <input id="pushRemote" placeholder="remote path" />
+        <input id="pushFile" type="file" />
+        <button id="btnPush">Push</button>
+      </div>
+      <div class="toolbar">
+        <input id="pullRemote" placeholder="remote path to pull" />
+        <button id="btnPull">Pull</button>
+      </div>
+      <div id="filesMsg" class="msg"></div>
+      <pre id="filesOut"></pre>
+    </section>
+
+    <!-- Logcat -->
+    <section class="tabpane" data-tab="logcat">
+      <div class="toolbar">
+        <input id="logFilter" placeholder="filter" />
+        <button id="btnStartLog" class="primary">Start</button>
+        <button id="btnStopLog">Stop</button>
+        <button id="btnClearLog">Clear</button>
+      </div>
+      <pre id="logcatOut" class="log"></pre>
+    </section>
+
+    <!-- Shell -->
+    <section class="tabpane" data-tab="shell">
+      <div class="toolbar">
+        <input id="shellCmd" placeholder="shell command" />
+        <button id="btnRunShell" class="primary">Run</button>
+      </div>
+      <pre id="shellOut"></pre>
+    </section>
+
+    <!-- Device info -->
+    <section class="tabpane" data-tab="info">
+      <pre id="deviceInfo">Select a device.</pre>
+    </section>
+
+    <!-- Guide -->
+    <section class="tabpane" data-tab="guide">
+      <article class="guide">
+        <h1>How to use AdbFlow</h1>
+        <p class="lead">AdbFlow turns adb commands into visual flows you can save, schedule and reuse. A flow is a few blocks
+          (a trigger and steps) that run against one phone, several phones, or none at all when the phone is not needed.</p>
+
+        <nav class="guide-toc" aria-label="Guide contents">
+          <a href="#g-start">Before you start</a>
+          <a href="#g-connect">Connect a device</a>
+          <a href="#g-flow">Build a flow</a>
+          <a href="#g-triggers">Triggers</a>
+          <a href="#g-actions">Actions</a>
+          <a href="#g-logic">Conditions</a>
+          <a href="#g-vars">Variables</a>
+          <a href="#g-run">Run &amp; history</a>
+          <a href="#g-templates">Templates</a>
+          <a href="#g-json">Export / import</a>
+          <a href="#g-loops">Loops, sub-flows &amp; AI</a>
+          <a href="#g-plugins">Plugins</a>
+          <a href="#g-token">Remote token</a>
+          <a href="#g-apps">Apps &amp; APK</a>
+          <a href="#g-tools">Device tools</a>
+          <a href="#g-phone">On a phone</a>
+          <a href="#g-help">Troubleshooting</a>
+        </nav>
+
+        <h2 id="g-start">1. Before you start</h2>
+        <ul>
+          <li><strong>Android Platform Tools</strong> — <code>adb</code> must be installed on this computer. The app bar shows
+            <em>adb not found</em> until it can run it. Point AdbFlow at the binary with ⚙ <em>Settings → ADB binary path</em>
+            (leave it empty to use your PATH).</li>
+          <li><strong>Node.js 20.12+</strong> — start the server with <code>npm start</code> (or <code>node server.js</code>)
+            and open <code>http://127.0.0.1:8790</code>.</li>
+          <li><strong>The phone</strong> — Developer options → <em>USB debugging</em> switched on. AdbFlow only ever talks to
+            phones you have authorised over adb.</li>
+        </ul>
+        <div class="guide-note">Everything runs on this PC. The phone needs no app installed.</div>
+
+        <h2 id="g-connect">2. Connect a device</h2>
+        <h3>USB</h3>
+        <ol>
+          <li>Plug the phone in and accept the <em>Allow USB debugging?</em> prompt on it.</li>
+          <li>Click ⟳ in the app bar. The phone appears under <em>Devices</em> in the drawer with its model and Android version.</li>
+        </ol>
+        <h3>Wireless (Android 11+)</h3>
+        <p>Drawer → <strong>Pair device…</strong> opens the pairing dialog:</p>
+        <ol>
+          <li><strong>QR code</strong> (default) — on the phone open Developer options → <em>Wireless debugging</em> →
+            <em>Pair device with QR code</em> and point the phone's camera at the code in the dialog. AdbFlow waits for the
+            phone to show up through adb's mDNS discovery, pairs with the code's secret, then connects by itself. A code
+            expires after a few minutes — press <em>New code</em> for a fresh one.</li>
+          <li><strong>Pairing code</strong> — on the phone tap <em>Pair device with pairing code</em>, then type the address,
+            port and 6-digit code into the dialog and press <strong>Pair</strong>.</li>
+          <li><strong>Already paired?</strong> — the <em>Connect</em> row at the bottom of the pairing-code tab connects with
+            the address and port shown in Wireless debugging.</li>
+        </ol>
+        <div class="guide-note">QR pairing uses <code>adb mdns services</code>, so it needs platform-tools 30 or newer and a
+          network that allows mDNS. If discovery is unavailable, pair with the code instead.</div>
+        <p>The selected device is used by every tool and by flows with scope <em>Selected device</em>. Scope <em>All devices</em>
+          runs the flow once per connected phone.</p>
+
+        <h2 id="g-flow">3. Build a flow</h2>
+        <ol>
+          <li><strong>New flow</strong> (or the ＋ button) opens the Builder with an empty canvas.</li>
+          <li>Name it, pick a <strong>Scope</strong> and a <strong>Trigger</strong> in the builder toolbar.</li>
+          <li>Click a palette item (Triggers, Actions, Logic) to add it, or drag it onto the canvas. Drag a node by its header to
+            arrange; drag from a node's round output dot to another node to connect them.</li>
+          <li>Select a node to edit its fields in the <strong>Inspector</strong>.</li>
+          <li><strong>Save</strong>, then <strong>Run</strong>. Progress and step output stream into the console under the canvas.</li>
+        </ol>
+        <div class="guide-note">A flow starts at its trigger and walks the connected nodes. Steps that fail follow the node's
+          <em>error</em> connection when one exists; otherwise the run stops with an error.</div>
+
+        <h2 id="g-triggers">4. Triggers</h2>
+        <div class="tbl"><table>
+          <thead><tr><th>Trigger</th><th>When it fires</th><th>Field</th></tr></thead>
+          <tbody>
+            <tr><td>Manual</td><td>Only when you press Run</td><td>—</td></tr>
+            <tr><td>Interval</td><td>Every N milliseconds while the server runs (minimum 5000, default 60000)</td><td><code>every ms</code></td></tr>
+            <tr><td>Daily time</td><td>Once a day at a local time</td><td><code>HH:MM</code></td></tr>
+            <tr><td>Cron schedule</td><td>Five-field cron in local time, e.g. <code>*/15 * * * *</code>, <code>30 7 * * 1-5</code></td><td><code>cron</code></td></tr>
+            <tr><td>Device connect</td><td>When a phone shows up over adb</td><td>—</td></tr>
+            <tr><td>Device disconnect</td><td>When a phone drops off adb</td><td>—</td></tr>
+            <tr><td>Battery below</td><td>While a phone reports a level under the threshold</td><td><code>battery %</code></td></tr>
+            <tr><td>Boot completed</td><td>When a phone connects and has finished booting</td><td><code>device</code> (optional)</td></tr>
+            <tr><td>Screen on / off</td><td>When the screen wakes or sleeps (checked every 10 s)</td><td><code>device</code> (optional)</td></tr>
+            <tr><td>App in foreground</td><td>When the foreground app changes; filter by package</td><td><code>package</code></td></tr>
+            <tr><td>Notification</td><td>When a new notification appears; filter by package or text</td><td><code>package</code>, <code>contains</code></td></tr>
+            <tr><td>SMS received</td><td>When a new inbox message arrives; filter by number</td><td><code>address</code></td></tr>
+            <tr><td>Incoming call</td><td>When the phone starts ringing; filter by number</td><td><code>address</code></td></tr>
+            <tr><td>File changed</td><td>When a device file's modification time changes</td><td><code>path</code> (required)</td></tr>
+          </tbody>
+        </table></div>
+        <p>A flow only fires on its trigger while it is <strong>enabled</strong> (toggle on its card in Flows). The server must be
+          running for schedules to fire.</p>
+
+        <h2 id="g-actions">5. Actions</h2>
+        <div class="tbl"><table>
+          <thead><tr><th>Node</th><th>What it does</th><th>Fields / output</th></tr></thead>
+          <tbody>
+            <tr><td>Shell</td><td>Runs a shell command on the phone</td><td><code>command</code>, timeout, <code>output</code> (default <code>shellResult</code>, plus <code>…Code</code>)</td></tr>
+            <tr><td>Tap</td><td>Taps a screen point</td><td><code>x</code>, <code>y</code> in device pixels</td></tr>
+            <tr><td>Swipe</td><td>Drags from one point to another</td><td><code>x1 y1 x2 y2</code>, <code>duration</code> ms</td></tr>
+            <tr><td>Text input</td><td>Types into the focused field (escapes spaces)</td><td><code>text</code></td></tr>
+            <tr><td>Key event</td><td>Presses a keycode</td><td><code>code</code> — a name like <code>KEYCODE_HOME</code> or a number</td></tr>
+            <tr><td>Launch app</td><td>Starts an app's main activity</td><td><code>package</code></td></tr>
+            <tr><td>Stop app</td><td>Force-stops an app</td><td><code>package</code></td></tr>
+            <tr><td>Install app (APK)</td><td>Installs an APK that sits on this PC</td><td><code>apkPath</code> (e.g. <code>C:\builds\app.apk</code>)</td></tr>
+            <tr><td>Uninstall app</td><td>Removes an app, optionally keeping its data</td><td><code>package</code>, <code>keepData</code></td></tr>
+            <tr><td>Screenshot</td><td>Saves a PNG on this PC and stores its path</td><td><code>dir</code>, <code>output</code> (default <code>screenshotPath</code>)</td></tr>
+            <tr><td>Push file</td><td>Copies a PC file to the phone</td><td><code>localPath</code>, <code>remotePath</code></td></tr>
+            <tr><td>Pull file</td><td>Copies a phone file to this PC</td><td><code>remotePath</code>, <code>localPath</code>, <code>output</code></td></tr>
+            <tr><td>Wi-Fi toggle</td><td>Enables or disables Wi-Fi</td><td><code>on</code></td></tr>
+            <tr><td>Airplane toggle</td><td>Enables or disables airplane mode</td><td><code>on</code></td></tr>
+            <tr><td>Volume</td><td>Sets media volume</td><td><code>level</code> 0–15</td></tr>
+            <tr><td>Brightness</td><td>Sets screen brightness</td><td><code>level</code> 0–255</td></tr>
+            <tr><td>Notify (device)</td><td>Posts a notification on the phone</td><td><code>title</code>, <code>text</code></td></tr>
+            <tr><td>Toast (PC)</td><td>Shows a toast in this window</td><td><code>text</code></td></tr>
+            <tr><td>HTTP request</td><td>Calls a webhook or API from this PC</td><td><code>url</code>, <code>method</code>, <code>headers</code> (JSON), <code>body</code>, <code>timeout</code>, <code>output</code></td></tr>
+            <tr><td>Set variable</td><td>Stores a value for later steps</td><td><code>key</code>, <code>value</code>, type, <code>global</code></td></tr>
+            <tr><td>Delay</td><td>Waits (max 60000 ms)</td><td><code>ms</code></td></tr>
+            <tr><td>Log</td><td>Writes a line to the run log</td><td><code>message</code></td></tr>
+            <tr><td>Reboot</td><td>Reboots the phone</td><td><code>mode</code> — <code>system</code>, <code>recovery</code>, <code>bootloader</code></td></tr>
+            <tr><td>Clear cache</td><td>Clears an app's cache</td><td><code>package</code> (comma-separated list allowed)</td></tr>
+            <tr><td>AI prompt</td><td>Sends a prompt to the AI endpoint in Settings and stores the reply</td><td><code>prompt</code>, <code>system</code>, <code>output</code> (default <code>aiResult</code>)</td></tr>
+            <tr><td>Run another flow</td><td>Runs a saved flow as a sub-flow and waits for it</td><td><code>flowId</code> (id or name), <code>output</code> (default <code>subflowResult</code>)</td></tr>
+            <tr><td>Loop / for each</td><td>Repeats its <em>body</em> branch, then continues on <em>after</em></td><td><code>mode</code> (count/items), <code>count</code>, <code>items</code>, <code>itemVar</code></td></tr>
+            <tr><td>Loop end</td><td>Last node of a loop body — jumps back to the loop</td><td>—</td></tr>
+            <tr><td>End</td><td>Stops the flow successfully</td><td>—</td></tr>
+          </tbody>
+        </table></div>
+        <div class="guide-note">Tap and swipe coordinates are device pixels of the current rotation. Read them from
+          <em>Device info</em> (<code>wm size</code>) or the Mirror tab, and remember they change when the phone rotates.</div>
+
+        <h2 id="g-logic">6. Conditions (if)</h2>
+        <p>A Condition node has a <em>true</em> and a <em>false</em> output. Pick one of three kinds:</p>
+        <div class="tbl"><table>
+          <thead><tr><th>Kind</th><th>Use it for</th><th>Operators / values</th></tr></thead>
+          <tbody>
+            <tr><td>Compare</td><td>Two values, numbers or text</td><td><code>==</code> <code>!=</code> <code>&gt;</code> <code>&gt;=</code> <code>&lt;</code> <code>&lt;=</code> <code>contains</code> <code>startsWith</code> <code>regex</code></td></tr>
+            <tr><td>Switch</td><td>Pick an output branch from a value</td><td><code>left</code>, <code>cases</code> like <code>home=atHome,work=atWork</code>, <code>fallback</code></td></tr>
+            <tr><td>Location</td><td>Is the phone on a given Wi-Fi network</td><td><code>ssid</code></td></tr>
+            <tr><td>Device state</td><td>Battery, charging, screen or network</td><td><code>battery</code> + threshold, <code>charging</code>, <code>screen_on</code>, <code>network</code> (<code>wifi</code>, <code>mobile</code>, <code>ethernet</code>, <code>none</code>)</td></tr>
+            <tr><td>Time window</td><td>Only run inside a time range</td><td><code>start</code>, <code>end</code> as <code>HH:MM</code>, <code>days</code> like <code>1,2,3,4,5</code> (0 = Sunday)</td></tr>
+          </tbody>
+        </table></div>
+        <p>Leave an output unconnected and the flow simply ends on that branch. A <em>Switch</em> condition can route to any
+          branch name you use in <code>cases</code>; connect edges and set their branch in the Inspector accordingly.</p>
+
+        <h2 id="g-vars">7. Variables and placeholders</h2>
+        <ul>
+          <li><strong>Flow variables</strong> — set by <em>Set variable</em> and by the <code>output</code> field of Shell, Screenshot,
+            Pull file and HTTP request. They live for the run.</li>
+          <li><strong>Global variables</strong> — the <em>Variables</em> tab, or Set variable with <code>global</code> on. They survive
+            between runs and are saved in <code>variables.json</code>.</li>
+          <li><strong>Placeholders</strong> — write <code>{{name}}</code> in any text field: <code>dumpsys battery | grep level</code>,
+            <code>{{shellResult}}</code>, <code>{{httpResult}}</code>, <code>{{battery}}</code>. Device fields such as
+            <code>{{model}}</code> and <code>{{serial}}</code> are filled in per device.</li>
+        </ul>
+        <p>Example: a Shell node with output <code>battery</code> running <code>dumpsys battery | grep level</code>, then a Condition
+          comparing <code>{{battery}}</code> (or a Shell that prints just the number) or a device-state condition on battery.</p>
+
+        <h2 id="g-run">8. Run and read the history</h2>
+        <ul>
+          <li><strong>Run</strong> in the builder starts a run now; <strong>Stop</strong> aborts it. The console under the canvas shows
+            each step as it happens.</li>
+          <li>The <strong>Runs</strong> tab lists the latest 300 runs with status (success, error, aborted), duration, scope and the
+            full step log. <em>Clear runs</em> empties the list.</li>
+          <li>Flow cards have their own actions: <em>Edit</em>, <em>Run</em>, <em>Export</em>, <em>Enable/Disable</em>, <em>Delete</em>.</li>
+        </ul>
+
+        <h2 id="g-templates">9. Start from a template</h2>
+        <p>The <strong>Templates</strong> tab ships 276 ready-made flows in 14 categories — from “Home-screen screenshot” to
+          “Reboot into bootloader”, battery alerts, package dumps and multi-device installs. Search by name or filter by category,
+          then press <em>Apply</em>: the flow lands in Flows as a <strong>disabled copy</strong> you can edit, enable and run.
+          Templates use exactly the same nodes as the builder, so anything you see there can be rebuilt by hand.</p>
+
+        <h2 id="g-json">10. Export and import flows</h2>
+        <ul>
+          <li><strong>Export JSON</strong> (builder toolbar, or <em>Export</em> on a flow card) downloads the flow as
+            <code>name.adbflow.json</code> — id, trigger, scope, retry settings and every node.</li>
+          <li><strong>Import JSON</strong> on the Flows tab reads such a file, hands it to the same validator the builder uses and
+            creates a new disabled flow with fresh ids, so importing the same file twice never clashes. Invalid graphs
+            (bad edges, unknown node types) are rejected with a message instead of silently breaking.</li>
+        </ul>
+
+        <h2 id="g-apps">11. Apps and APK files</h2>
+        <ul>
+          <li><strong>Apps tab</strong> — <em>Load apps</em> lists installed packages; choose an <code>.apk</code> file and
+            <em>Install APK</em> to upload and install it; type a package name and <em>Uninstall</em> to remove it.</li>
+          <li><strong>In a flow</strong> — <em>Install app (APK)</em> installs from a path on this PC (handy for nightly builds),
+            <em>Uninstall app</em> can keep app data, <em>Launch app</em> / <em>Stop app</em> control it, and <em>Clear cache</em>
+            wipes its cache.</li>
+        </ul>
+        <div class="guide-note warn">Uninstalling removes the app and its data unless you keep data. Install from a flow needs the
+          APK path to exist on this computer every time the flow runs.</div>
+
+        <h2 id="g-tools">12. Device tools</h2>
+        <div class="tbl"><table>
+          <thead><tr><th>Tab</th><th>What you can do</th></tr></thead>
+          <tbody>
+            <tr><td>Mirror</td><td>Live screenshot of the selected phone (poll interval in Settings), plus Back, Home, Recents, volume, power and a text box to type.</td></tr>
+            <tr><td>Apps</td><td>List, install and uninstall packages (see above).</td></tr>
+            <tr><td>Files</td><td>List a remote folder, push a local file, pull a remote file to this PC.</td></tr>
+            <tr><td>Logcat</td><td>Filter, start and stop a logcat stream, then clear the view. <code>adb logcat -c</code> style clearing is in the copy flows too.</td></tr>
+            <tr><td>Shell</td><td>Run one raw command on the phone — the fastest way to test a command before putting it in a flow.</td></tr>
+            <tr><td>Device info</td><td>Props, screen size and density, battery, storage and network as JSON.</td></tr>
+          </tbody>
+        </table></div>
+
+        <h2 id="g-phone">13. On a phone</h2>
+        <p>The interface is mobile friendly: the navigation becomes a drawer behind ☰ (tap the dimmed page to close it), the ＋
+          button creates a flow from anywhere, the builder stacks palette / canvas / inspector, and buttons keep 44 px touch
+          targets. Flows and runs render as cards.</p>
+
+        <h2 id="g-help">14. Troubleshooting</h2>
+        <div class="tbl"><table>
+          <thead><tr><th>Symptom</th><th>Fix</th></tr></thead>
+          <tbody>
+            <tr><td><em>adb not found</em> in the app bar</td><td>Install Android Platform Tools, then set the adb path in ⚙ Settings (or add it to PATH) and restart the server.</td></tr>
+            <tr><td>Phone not listed</td><td>Accept the USB-debugging prompt, try another cable/port, click ⟳. For wireless, pair first, then connect.</td></tr>
+            <tr><td>QR pairing never finds the phone</td><td>Platform-tools 30+, phone and PC on the same Wi-Fi, mDNS not blocked. Otherwise use the pairing code.</td></tr>
+            <tr><td><em>No device connected</em> in a run log</td><td>The step needs a phone: connect one, select it in the drawer, or check the flow's scope.</td></tr>
+            <tr><td>Tap lands in the wrong place</td><td>Coordinates are pixels of the current rotation — re-read them from Device info or Mirror.</td></tr>
+            <tr><td>A <code>settings put</code> or <code>svc</code> command does nothing</td><td>Some toggles depend on Android version or need root. Test the command in the Shell tab first.</td></tr>
+            <tr><td>A schedule never fires</td><td>Enable the flow, keep the server running, and check the cron is five fields in local time.</td></tr>
+            <tr><td>Run stops at the first failure</td><td>Add a Condition or connect the node's error output to a Log/End so the flow can recover, or use the template that already does.</td></tr>
+          </tbody>
+        </table></div>
+
+        <h2 id="g-loops">15. Loops, sub-flows and AI</h2>
+        <p>A <strong>Loop</strong> node has a <em>body</em> output and an <em>after</em> output. Connect the nodes you want to
+          repeat to <em>body</em>, finish that chain with <strong>Loop end</strong>, and connect <em>after</em> to whatever follows
+          the loop. In the Inspector choose how often it repeats:</p>
+        <ul>
+          <li><code>mode=count</code> with <code>count</code> — repeats N times; <code>{{item}}</code> is the 0-based number.</li>
+          <li><code>mode=items</code> with <code>items</code> — a JSON array or comma/newline list; <code>{{item}}</code> is the
+            current value and <code>{{itemIndex}}</code> the position.</li>
+        </ul>
+        <p>A <strong>Run another flow</strong> node starts a saved flow and waits for it. The sub-flow's variables land in the
+          output variable and its status in <code>{{subflowResultStatus}}</code>. Sub-flows may nest five deep and a flow cannot
+          call itself.</p>
+        <p>The <strong>AI prompt</strong> node posts to the endpoint in Settings → AI (any OpenAI-compatible chat endpoint; the
+          default is Gemini's). The reply is stored in <code>{{aiResult}}</code> for later nodes. The key is kept in
+          <code>settings.json</code> on this PC and is never written into a flow.</p>
+        <p>Turn on <strong>Screenshot on failure</strong> in the builder toolbar to save a screenshot of the phone's last state when
+          a run fails; the file path appears in the run log.</p>
+
+        <h2 id="g-plugins">16. Plugins</h2>
+        <p>Add a <code>.mjs</code> file to the <code>plugins/</code> folder to register a custom action; it appears under
+          <em>Plugins</em> in the palette. Each file default-exports <code>{ type, label, params, run(ctx, params) }</code> — see
+          <code>plugins/README.md</code> and <code>plugins/random.mjs</code>. Press <em>Reload plugins</em> after adding one.
+          Plugins run inside the server, so only install ones you trust.</p>
+
+        <h2 id="g-token">17. Remote access token</h2>
+        <p>Start the server with <code>ADBFLOW_TOKEN=some-long-secret</code> (plus <code>HOST=0.0.0.0</code> if you want it on the
+          network). The browser asks for the token once and remembers it for the tab; scripts send
+          <code>x-adbflow-token</code> or <code>?token=</code>. Health checks stay open.</p>
+
+        <h2 id="g-safe">18. Safety</h2>
+        <p>Flows can reboot phones, uninstall apps, clear data, delete files and change system settings — that is the point of a
+          full adb controller. Test new flows on a spare device, keep flows that touch data disabled until you have read every
+          node, and remember that scheduled flows keep running while the server is up.</p>
+
+        <p class="guide-foot">Tip: press <em>Shell</em>, try the command, then paste it into a Shell node — that is the quickest
+          way to turn any adb command into a reusable flow.</p>
+      </article>
+    </section>
+  </main>
+</div>
+
+<button id="btnFabNew" class="fab" title="New flow" aria-label="New flow">＋</button>
+
+<!-- Wireless pairing modal -->
+<div id="pairModal" class="modal hidden">
+  <div class="modal-card pair-card">
+    <div class="pair-head">
+      <h3>Pair a device</h3>
+      <button id="btnClosePair" class="icon-btn" aria-label="Close" title="Close">✕</button>
+    </div>
+    <p class="msg pair-lead">Wireless debugging must be on (Android 11+), and PC and phone on the same Wi-Fi.</p>
+
+    <div id="pairAdbWarn" class="adb-warn hidden"></div>
+
+    <div class="pair-tabs" role="tablist">
+      <button class="pair-tab active" data-mode="qr" role="tab">QR code</button>
+      <button class="pair-tab" data-mode="code" role="tab">Pairing code</button>
+    </div>
+
+    <div id="pairQrPane" class="pair-pane">
+      <p class="msg">On the phone open <b>Developer options → Wireless debugging → Pair device with QR code</b>, then
+        point the phone's camera at this code:</p>
+      <div id="pairQr" class="qr-box"></div>
+      <div class="row">
+        <button id="btnQrRetry">New code</button>
+      </div>
+      <div id="pairQrMsg" class="msg">Creating a code…</div>
+    </div>
+
+    <div id="pairCodePane" class="pair-pane hidden">
+      <p class="msg">On the phone open <b>Developer options → Wireless debugging → Pair device with pairing code</b> and
+        copy the address and code it shows.</p>
+      <div class="row">
+        <input id="pairHost" placeholder="192.168.1.20" inputmode="url" />
+        <input id="pairPort" placeholder="port" inputmode="numeric" />
+      </div>
+      <div class="row">
+        <input id="pairCode" placeholder="6-digit code" inputmode="numeric" />
+        <button id="btnPairSubmit" class="primary">Pair</button>
+      </div>
+      <div id="pairCodeMsg" class="msg"></div>
+      <div class="pair-sep">Already paired — connect only</div>
+      <div class="row">
+        <input id="connHost" placeholder="host" inputmode="url" />
+        <input id="connPort" placeholder="port" inputmode="numeric" />
+        <button id="btnConnect">Connect</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Settings modal -->
+<div id="settingsModal" class="modal hidden">
+  <div class="modal-card">
+    <h3>Settings</h3>
+    <label>ADB binary path (leave empty for PATH)
+      <input id="setAdbPath" />
+    </label>
+    <label>Poll interval (ms)
+      <input id="setPollMs" type="number" />
+    </label>
+    <h4>AI step</h4>
+    <p class="msg">Used by the <em>AI prompt</em> node. Any OpenAI-compatible chat endpoint works; the key stays on
+      this server and is never written into a flow.</p>
+    <label>Endpoint
+      <input id="setAiEndpoint" placeholder="https://generativelanguage.googleapis.com/v1beta/openai/chat/completions" />
+    </label>
+    <label>Model
+      <input id="setAiModel" placeholder="gemini-2.0-flash" />
+    </label>
+    <label>API key <span id="aiKeyState" class="msg"></span>
+      <input id="setAiKey" type="password" autocomplete="off" placeholder="paste a key to save or replace it" />
+    </label>
+    <label class="row"><input id="setAiClear" type="checkbox" /> Remove the saved key</label>
+    <div class="row">
+      <button id="btnSaveSettings" class="primary">Save</button>
+      <button id="btnCloseSettings">Close</button>
+    </div>
+    <div id="settingsMsg" class="msg"></div>
+  </div>
+</div>
+
+<script src="/vendor/qrcode.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
