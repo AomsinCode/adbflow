@@ -1,6 +1,9 @@
 import http from 'node:http';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
+import { spawn } from 'node:child_process';
 import { loadSettings, publicSettings, saveSettings } from './config/settings.js';
 import * as adb from './lib/adb.js';
 import * as store from './lib/store.js';
@@ -13,6 +16,7 @@ const ROOT = path.dirname(path.resolve(process.env.ADBFLOW_ENTRY || process.argv
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const PORT = Number(process.env.PORT) || 8790;
 const HOST = process.env.HOST || '127.0.0.1';
+const LAN_BOUND = HOST === '0.0.0.0' || HOST === '::';
 
 const MIME = { '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.json':'application/json; charset=utf-8', '.webmanifest':'application/manifest+json; charset=utf-8', '.svg':'image/svg+xml', '.png':'image/png', '.ico':'image/x-icon' };
 
@@ -38,15 +42,108 @@ function serveStatic(req, res, pathname) {
   });
 }
 
-// Optional network token. When ADBFLOW_TOKEN is set, every /api request except
+// Network token. When ADBFLOW_TOKEN is set, every /api request except
 // /api/health needs the same value in x-adbflow-token (or ?token= for tools).
 // Static files stay public so the page can load and ask for the token.
-const ACCESS_TOKEN = String(process.env.ADBFLOW_TOKEN || '').trim();
+// On a LAN bind the token is generated once and kept in .adbflow-token, so the
+// phone QR link in /connect can log in without typing anything.
+const TOKEN_FILE = path.join(ROOT, '.adbflow-token');
+let ACCESS_TOKEN = String(process.env.ADBFLOW_TOKEN || '').trim();
+if (!ACCESS_TOKEN && LAN_BOUND) {
+  try { ACCESS_TOKEN = fs.readFileSync(TOKEN_FILE, 'utf8').trim(); } catch {}
+  if (!ACCESS_TOKEN) {
+    ACCESS_TOKEN = crypto.randomBytes(16).toString('hex');
+    try { fs.writeFileSync(TOKEN_FILE, ACCESS_TOKEN + '\n', { encoding: 'utf8', mode: 0o600 }); } catch {}
+  }
+}
 function tokenOk(req, url) {
   if (!ACCESS_TOKEN) return true;
   const header = String(req.headers['x-adbflow-token'] || '');
   const query = String(url.searchParams.get('token') || '');
   return header === ACCESS_TOKEN || query === ACCESS_TOKEN;
+}
+
+// ---- phone hand-off page (QR + auto-login link) ----
+// Only served to this computer: the page contains the access token, and a
+// phone must never be able to read it from http://<pc>:8790/connect.
+function isLoopback(req) {
+  const a = String(req.socket.remoteAddress || '');
+  return a === '::1' || a.startsWith('127.') || a === '::ffff:127.0.0.1';
+}
+function lanAddresses() {
+  const out = [];
+  for (const [name, list] of Object.entries(os.networkInterfaces())) {
+    for (const a of list || []) {
+      if (a.family !== 'IPv4' || a.internal) continue;
+      out.push({ name, address: a.address });
+    }
+  }
+  // prefer ordinary home/office ranges over VPN adapters
+  const rank = (ip) => (ip.startsWith('192.168.') ? 0 : ip.startsWith('10.') ? 1 : /^172\.(1[6-9]|2\d|3[01])\./.test(ip) ? 2 : 3);
+  return out.sort((x, y) => rank(x.address) - rank(y.address)).map((x) => x.address);
+}
+function connectPage() {
+  const ips = LAN_BOUND ? lanAddresses() : [];
+  const base = `http://${ips[0] || '127.0.0.1'}:${PORT}`;
+  const url = ACCESS_TOKEN ? `${base}/?token=${encodeURIComponent(ACCESS_TOKEN)}` : `${base}/`;
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const alts = ips.slice(1).map((ip) => `<li><code>http://${esc(ip)}:${PORT}/</code> — same password, other adapter</li>`).join('');
+  const blocked = `<div class="warn"><b>Phone access is off.</b> This AdbFlow is bound to 127.0.0.1, so only this computer can reach it.
+      Close it and run <code>start-phone.bat</code> (Windows) or <code>./start-phone.sh</code> (macOS/Linux), then open this page again.</div>`;
+  const body = LAN_BOUND
+    ? `<p class="lead">Scan this code with the phone camera. The phone opens AdbFlow on this computer, already unlocked.</p>
+    <div id="qr" class="qr"></div>
+    <p class="url"><a href="${esc(url)}">${esc(base)}</a></p>
+    <ol class="steps">
+      <li>Phone and computer on the <b>same Wi-Fi</b> (allow Node.js on private networks if Windows asks).</li>
+      <li>Camera app → point at the code → tap the link. AdbFlow opens in the phone browser, logged in.</li>
+      <li>Browser menu → <b>Add to Home screen</b> (iPhone Safari: Share → Add to Home Screen). It now opens like an app.</li>
+    </ol>
+    <details><summary>Link and token (if the camera will not scan)</summary>
+      <p>Open <code>${esc(url)}</code></p>
+      <p>Access token: <code id="tok">${esc(ACCESS_TOKEN || 'not required')}</code></p>
+    </details>
+    ${alts ? `<p class="note">Other network adapters:</p><ul class="alt">${alts}</ul>` : ''}
+    <p class="note">The token is saved in <code>.adbflow-token</code> next to the app. Keep this page private — anyone with the link can control the phone.</p>`
+    : blocked;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AdbFlow — open on phone</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; font: 16px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; background: #0f1216; color: #e8edf3; }
+  main { max-width: 560px; margin: 0 auto; padding: 32px 20px 56px; text-align: center; }
+  h1 { font-size: 26px; margin: 0 0 6px; }
+  .lead { color: #aab6c4; margin: 0 0 22px; }
+  .qr { display: inline-block; padding: 14px; background: #fff; border-radius: 14px; }
+  .qr svg, .qr img { display: block; width: 260px; height: 260px; }
+  .url { margin: 18px 0 6px; font-size: 20px; }
+  a { color: #7cc4ff; }
+  .steps { text-align: left; color: #c7d2df; padding-left: 22px; margin: 24px 0 18px; }
+  .steps li { margin: 10px 0; }
+  code { background: #1b222b; padding: 2px 6px; border-radius: 5px; word-break: break-all; }
+  details { text-align: left; color: #9fadbd; margin: 18px 0; }
+  .note { color: #8593a3; font-size: 13px; text-align: left; }
+  .alt { text-align: left; color: #9fadbd; font-size: 13px; }
+  .warn { text-align: left; border: 1px solid #7a5b1e; background: #241d0d; color: #f0d9a4; padding: 14px 16px; border-radius: 10px; }
+  summary { cursor: pointer; }
+</style></head>
+<body><main>
+  <h1>AdbFlow on your phone</h1>
+  ${body}
+</main>
+<script src="/vendor/qrcode.js"></script>
+<script>
+  try {
+    var qr = qrcode(0, 'M');
+    qr.addData(${JSON.stringify(url)}, 'Byte');
+    qr.make();
+    document.getElementById('qr').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2 });
+  } catch (e) {
+    document.getElementById('qr').textContent = 'QR could not be drawn — use the link below.';
+  }
+</script>
+</body></html>`;
 }
 
 await loadPlugins();
@@ -371,6 +468,16 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 500, { error: err?.message || 'Server error' });
     }
   }
+  if (pathname === '/connect') {
+    if (req.method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' });
+    if (!isLoopback(req)) {
+      res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end('Open /connect on the computer that runs AdbFlow. Scan the QR code from that page with your phone.');
+    }
+    const html = connectPage();
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': Buffer.byteLength(html) });
+    return res.end(html);
+  }
   if (req.method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' });
   return serveStatic(req, res, pathname);
 });
@@ -397,9 +504,23 @@ server.on('error', (err) => {
   process.exit(1);
 });
 
+function openInBrowser(url) {
+  try {
+    const [cmd, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]]
+      : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
+    spawn(cmd, args, { detached: true, stdio: 'ignore' }).unref();
+  } catch {}
+}
+
 server.listen(PORT, HOST, () => {
-  const shown = HOST === '0.0.0.0' || HOST === '::' ? 'localhost' : HOST;
-  console.log(`AdbFlow v2.0.0 running at http://${shown}:${PORT}`);
+  const shown = LAN_BOUND ? 'localhost' : HOST;
+  console.log(`AdbFlow v2.0.1 running at http://${shown}:${PORT}`);
   console.log(`data: ${path.join(ROOT, 'flows.json')} / runs.json / variables.json`);
+  if (LAN_BOUND) {
+    const ips = lanAddresses();
+    console.log(`phone: open http://127.0.0.1:${PORT}/connect on this computer and scan the QR code`);
+    if (ips.length) console.log(`phone URL: http://${ips[0]}:${PORT}/  (token auto-fills from the QR link)`);
+    if (process.env.ADBFLOW_NO_OPEN !== '1') setTimeout(() => openInBrowser(`http://127.0.0.1:${PORT}/connect`), 500);
+  }
   try { fs.writeFileSync(path.join(ROOT, 'server.pid'), String(process.pid)); } catch {}
 });

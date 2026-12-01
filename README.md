@@ -38,9 +38,10 @@ phone is in **[INSTALL.md](INSTALL.md)**.
 
 - **Computer:** optionally install the browser app with the toolbar **⤓ Install** button (Chrome/Edge on
   `localhost`) for its own window and icon; otherwise use `start.bat` / `start.sh`.
-- **Phone:** nothing is installed on Android. Open the PC's LAN address (`HOST=0.0.0.0`, plus `ADBFLOW_TOKEN`) and use
-  *Add to Home screen* for an app-like shortcut. Full PWA installation needs HTTPS/localhost, which a LAN `http://`
-  address is not; the shortcut still opens the same phone-friendly UI.
+- **Phone:** nothing is installed on Android. Run `start-phone.bat` (Windows) or `./start-phone.sh` and scan the QR
+  code it opens — the phone loads AdbFlow already unlocked, then *Add to Home screen* makes it open like an app. The
+  token is generated for you and stored in `.adbflow-token`, so there is no IP or token to type. Full PWA installation
+  needs HTTPS/localhost, which a LAN `http://` address is not; the shortcut still opens the same phone-friendly UI.
 - `public/manifest.webmanifest`, `public/sw.js` and `public/icon-*.png` provide the install metadata and an offline
   shell for the installed window; `/api/*` traffic is never cached.
 
@@ -57,16 +58,16 @@ steps report `No device connected` in the run history instead of hanging.
 ## Run it
 
 ```bash
-cd adbflow-2.0.0
+cd adbflow-2.0.1
 node server.js
 ```
 
 Open http://127.0.0.1:8790
 
 - Binds to `127.0.0.1:8790` by default; `PORT` and `HOST` override it.
-- `HOST=0.0.0.0` exposes the UI to your network. Set `ADBFLOW_TOKEN=some-long-secret` too: the browser then asks for the
-  token once, and every API call needs it (`x-adbflow-token` header or `?token=`). `/api/health` and the static files stay
-  public. Without a token, only expose `HOST=0.0.0.0` on a trusted LAN.
+- `HOST=0.0.0.0` exposes the UI to your network. AdbFlow then creates a random access token (`.adbflow-token`) unless
+  `ADBFLOW_TOKEN` is set; every API call needs it (`x-adbflow-token` header or `?token=`), while `/api/health` and the
+  static files stay public. The phone QR page at `/connect` is served to `localhost` only, so the token stays off the LAN.
 - Flow secrets belong in globals you manage yourself or in Settings; flows never store credentials.
 
 ## Use it from your phone
@@ -74,13 +75,16 @@ Open http://127.0.0.1:8790
 The UI is fully responsive (drawer navigation, stacked panels, touch-sized controls), so the phone is just a second
 screen for the PC that owns the ADB connection — no app to install on Android.
 
-1. Start the server on the PC with a LAN-wide bind and a token: `HOST=0.0.0.0 ADBFLOW_TOKEN=some-long-secret node server.js` (Windows: `set HOST=0.0.0.0 && set ADBFLOW_TOKEN=some-long-secret && node server.js`).
-2. On the phone, open `http://<pc-lan-ip>:8790` in the browser (same Wi-Fi/LAN) and enter the token once.
+1. Run **`start-phone.bat`** (Windows) or **`./start-phone.sh`** (macOS/Linux). It binds `HOST=0.0.0.0` and opens a page
+   with a large QR code at `http://127.0.0.1:8790/connect`.
+2. Scan the QR code with the phone camera and tap the link. The phone opens AdbFlow already logged in — the token is
+   generated automatically, kept in `.adbflow-token`, and carried inside the link.
 3. Use the browser menu → **Add to Home screen** to get an app-like shortcut — no APK, Termux or installer.
 4. Pair the phone over Wi-Fi from the drawer's **Pair device…** dialog, or plug it in over USB.
 
-Both devices stay offline the whole time if the router has no internet — only local traffic is used. Set
-`ADBFLOW_TOKEN` when you expose the UI to the LAN: the phone's browser asks for it once and remembers it for the tab.
+The toolbar **📱** button reopens the QR page whenever you need it, and `/connect` answers only on the computer itself so
+other devices cannot read the token. Both devices stay offline the whole time if the router has no internet — only local
+traffic is used.
 
 ## The tabs
 

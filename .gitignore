@@ -4,6 +4,7 @@
 /runs.json
 /variables.json
 /settings.json
+/.adbflow-token
 
 # Logs and process ids
 *.log

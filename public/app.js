@@ -18,7 +18,22 @@ let currentFlowId = null;
 let currentFlowEnabled = false;
 let runsReloadTimer = null;
 
-let accessToken = (() => { try { return sessionStorage.getItem('adbflowToken') || ''; } catch { return ''; } })();
+// A QR link from /connect carries ?token=… — keep it, then hide it from the
+// address bar so screenshots and history do not leak it.
+let accessToken = (() => {
+  let fromUrl = '';
+  try { fromUrl = (new URLSearchParams(location.search).get('token') || '').trim(); } catch {}
+  if (fromUrl) {
+    try { localStorage.setItem('adbflowToken', fromUrl); sessionStorage.setItem('adbflowToken', fromUrl); } catch {}
+    try {
+      const u = new URL(location.href);
+      u.searchParams.delete('token');
+      history.replaceState(null, '', u.pathname + u.search + u.hash);
+    } catch {}
+    return fromUrl;
+  }
+  try { return localStorage.getItem('adbflowToken') || sessionStorage.getItem('adbflowToken') || ''; } catch { return ''; }
+})();
 function withToken(path) {
   if (!accessToken) return path;
   return path + (path.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(accessToken);
@@ -38,7 +53,7 @@ async function api(path, opts = {}, retried = false) {
         const entered = prompt('This AdbFlow server needs its access token:');
         if (entered) {
           accessToken = entered.trim();
-          try { sessionStorage.setItem('adbflowToken', accessToken); } catch {}
+          try { localStorage.setItem('adbflowToken', accessToken); sessionStorage.setItem('adbflowToken', accessToken); } catch {}
           return api(path, opts, true);
         }
       }
@@ -1296,6 +1311,14 @@ async function promptInstall() {
 }
 if ($('btnInstall')) $('btnInstall').onclick = promptInstall;
 if ($('btnInstallHint')) $('btnInstallHint').onclick = promptInstall;
+
+// ---- phone hand-off: QR page with an auto-login link ----
+// /connect refuses non-loopback callers, so hide the button on the phone itself.
+const onThisComputer = ['127.0.0.1', 'localhost', '::1'].includes(location.hostname);
+if ($('btnPhone')) {
+  if (onThisComputer) $('btnPhone').onclick = () => window.open('/connect', '_blank');
+  else $('btnPhone').classList.add('hidden');
+}
 
 // Offline shell for the installed window. Service workers are allowed on
 // localhost and HTTPS only, so a LAN http:// view still works, just without

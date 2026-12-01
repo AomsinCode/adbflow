@@ -41,33 +41,35 @@ Start menu. No installer is involved.
 
 ---
 
-## Phone (no Termux, no APK)
+## Phone (one click, no Termux, no APK)
 
 The phone uses the browser to open the PC's copy of AdbFlow. Nothing is installed on Android.
 
 1. Put the phone and the computer on the **same Wi-Fi/LAN**.
-2. On the computer, start AdbFlow with a LAN bind and an access token:
-   - Windows: `set HOST=0.0.0.0 && set ADBFLOW_TOKEN=pick-a-long-secret && node server.js`
-   - macOS/Linux: `HOST=0.0.0.0 ADBFLOW_TOKEN=pick-a-long-secret node server.js`
-   - Or edit `start.bat` / `start.sh` and add those two variables.
-3. Find the computer's LAN address (`ipconfig` on Windows, `ip addr` / `ifconfig` on macOS/Linux), for example
-   `192.168.1.20`.
-4. On the phone open `http://192.168.1.20:8790` and enter the token when asked (once per tab).
-5. Add it to the home screen so it opens like an app:
-   - **Android Chrome:** ⋮ menu → *Add to Home screen*.
-   - **iPhone Safari:** Share → *Add to Home Screen*.
-6. Optional: pair the phone over Wi-Fi from the drawer's **Pair device…** dialog, or use USB.
+2. On the computer run the phone launcher:
+   - **Windows:** double-click **`start-phone.bat`**.
+   - **macOS/Linux:** run **`./start-phone.sh`** (or `HOST=0.0.0.0 node server.js`).
+   - A page titled **“AdbFlow on your phone”** opens with a large QR code.
+3. Scan that QR code with the **phone camera** (or Google Lens) and tap the link. AdbFlow opens in the phone browser
+   already unlocked — you never type an IP address or token.
+4. In the phone browser menu, choose **Add to Home screen** (iPhone Safari: Share → Add to Home Screen). It now opens
+   like an app.
+5. Optional: pair the phone over Wi-Fi from the drawer's **Pair device…** dialog, or use USB.
 
-Notes:
+How it works, and what to keep in mind:
 
-- Over a plain `http://` LAN address browsers do not allow full PWA installation (that needs HTTPS or `localhost`),
-  so Android/iPhone create a home-screen shortcut that opens in the browser. The UI itself is fully phone-friendly
-  (drawer navigation, stacked panels, touch-sized controls).
+- `start-phone.bat` / `start-phone.sh` set `HOST=0.0.0.0`, so the server listens on your network. On first run AdbFlow
+  creates a random access token, saves it in `.adbflow-token` next to the app, and embeds it in the QR link. Delete that
+  file to get a new token, or set `ADBFLOW_TOKEN=your-own-secret` to choose one.
+- The QR page (`http://127.0.0.1:8790/connect`) is only served to the computer itself — a phone cannot open it, so the
+  token never leaks to the network. The toolbar **📱** button opens it again at any time.
+- Anyone with the QR link or token can control the connected phones, so treat it like a password. Stop the server
+  (close the window) when you are done.
+- Over a plain `http://` LAN address browsers do not allow full PWA installation (that needs HTTPS or `localhost`), so
+  Android/iPhone create a home-screen shortcut that opens in the browser. The UI itself is fully phone-friendly (drawer
+  navigation, stacked panels, touch-sized controls).
 - Windows Firewall may ask to allow Node on private networks the first time — allow it for your home network only.
-- `ADBFLOW_TOKEN` is strongly recommended whenever you use `HOST=0.0.0.0`; without it anyone on the LAN can control
-  your devices.
-- To uninstall: remove the home-screen shortcut, stop the server, delete the folder. Nothing was installed
-  system-wide.
+- To uninstall: remove the home-screen shortcut, stop the server, delete the folder. Nothing was installed system-wide.
 
 ---
 
