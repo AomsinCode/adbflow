@@ -11,6 +11,7 @@ import { validateFlow, stopRun, stopFlowRuns, activeRunIds, pauseRun, resumeRun,
 import * as scheduler from './lib/scheduler.js';
 import * as triggers from './lib/triggers.js';
 import { loadPlugins, listPlugins, pluginErrors } from './lib/plugins.js';
+import { createMcpHandler } from './lib/mcp.js';
 
 const ROOT = path.dirname(path.resolve(process.env.ADBFLOW_ENTRY || process.argv[1] || 'server.js'));
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -18,7 +19,7 @@ const GUIDE_DIR = path.join(ROOT, 'guide');
 const PORT = Number(process.env.PORT) || 8790;
 const HOST = process.env.HOST || '127.0.0.1';
 const LAN_BOUND = HOST === '0.0.0.0' || HOST === '::';
-let APP_VERSION = '2.0.2';
+let APP_VERSION = '2.1.0';
 try { APP_VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version || APP_VERSION; } catch { /* keep the build-time default */ }
 
 const MIME = { '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.json':'application/json; charset=utf-8', '.webmanifest':'application/manifest+json; charset=utf-8', '.svg':'image/svg+xml', '.png':'image/png', '.ico':'image/x-icon', '.md':'text/markdown; charset=utf-8' };
@@ -64,6 +65,13 @@ function tokenOk(req, url) {
   const header = String(req.headers['x-adbflow-token'] || '');
   const query = String(url.searchParams.get('token') || '');
   return header === ACCESS_TOKEN || query === ACCESS_TOKEN;
+}
+// MCP clients pass the token as a Bearer header, a custom header, or ?token=.
+function mcpAuthed(req, url) {
+  if (!ACCESS_TOKEN) return true;
+  if (tokenOk(req, url)) return true;
+  const auth = String(req.headers.authorization || '');
+  return auth.toLowerCase().startsWith('bearer ') && auth.slice(7).trim() === ACCESS_TOKEN;
 }
 
 // ---- phone hand-off page (QR + auto-login link) ----
@@ -172,9 +180,26 @@ const ctx = { devices: [], emit: (e) => broadcast(e) };
 
 triggers.start(ctx);
 
+// MCP server: an AI app adds http://127.0.0.1:8790/mcp as a remote MCP server and
+// can then read guide/SKILL.md, browse templates and create validated flows.
+const handleMcp = createMcpHandler({
+  version: APP_VERSION,
+  guideDir: GUIDE_DIR,
+  store,
+  validateFlow,
+  scheduler,
+  ctx,
+  adb,
+  loadTemplates,
+  authorize: mcpAuthed,
+});
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const { pathname } = url;
+  if (pathname === '/mcp' || pathname === '/mcp/') {
+    return handleMcp(req, res, url);
+  }
   if (pathname.startsWith('/api/')) {
     try {
       if (pathname !== '/api/health' && !tokenOk(req, url)) {

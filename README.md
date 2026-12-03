@@ -17,10 +17,10 @@ Download the archive for your platform from [Releases](https://github.com/Aomsin
 
 | File | Use |
 | --- | --- |
-| `adbflow-2.0.2.zip` | Windows (also fine on macOS/Linux) |
-| `adbflow-2.0.2.tar.gz` | Linux, macOS |
+| `adbflow-2.1.0.zip` | Windows (also fine on macOS/Linux) |
+| `adbflow-2.1.0.tar.gz` | Linux, macOS |
 
-The archive contains the complete app in an `adbflow-2.0.2/` folder:
+The archive contains the complete app in an `adbflow-2.1.0/` folder:
 
 1. Extract it anywhere (no administrator rights, no installer, nothing is written outside that folder).
 2. Start it:
@@ -58,7 +58,7 @@ steps report `No device connected` in the run history instead of hanging.
 ## Run it
 
 ```bash
-cd adbflow-2.0.2
+cd adbflow-2.1.0
 node server.js
 ```
 
@@ -210,6 +210,25 @@ trigger, variable, limit and import rule — written so an AI assistant can auth
 into the assistant as a skill or system prompt, and describe what you want. Import the JSON it returns with
 **Flows → Import JSON**; it is validated on import and arrives disabled.
 
+## Use it from an AI app (MCP)
+
+AdbFlow is also a **Model Context Protocol server**, so an AI app can build the flow for you instead of you copying
+JSON. Add this URL as a custom remote / Streamable HTTP MCP server (the app asks for a name and a URL; no command, no
+install):
+
+```
+http://127.0.0.1:8790/mcp
+```
+
+It exposes seven tools: `adbflow_get_skill` (the full `guide/SKILL.md` reference), `adbflow_list_templates`,
+`adbflow_get_template`, `adbflow_validate_flow`, `adbflow_create_flow`, `adbflow_list_flows` and
+`adbflow_list_devices`. A flow created over MCP is validated by the same engine as the UI and saved **disabled**, so it
+appears in the Flows tab for review before anything runs.
+
+The endpoint is stateless (`POST /mcp`, JSON-RPC: `initialize`, `tools/list`, `tools/call`). When an access token is
+active (phone/LAN mode), put it in the URL as `?token=…` or send `Authorization: Bearer …`. Cross-origin browser
+requests are rejected; MCP clients running on this computer or the LAN talk to it directly.
+
 ## Data files
 
 | File | Contents |
@@ -261,6 +280,7 @@ lib/triggers.js        device + event trigger pollers (boot, screen, app, notifi
 lib/plugins.js         plugin loader for custom action nodes
 plugins/               drop-in .mjs actions (random.mjs is an example)
 lib/store.js           JSON persistence for flows, runs, variables
+lib/mcp.js             MCP server (POST /mcp): skill, templates, validate and create flows
 public/                UI: index.html, app.js, styles.css
 public/manifest.webmanifest, public/sw.js, public/icon-*.png   installable web app (no APK/Termux)
 INSTALL.md             computer + phone install walkthrough

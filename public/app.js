@@ -34,6 +34,18 @@ let accessToken = (() => {
   }
   try { return localStorage.getItem('adbflowToken') || sessionStorage.getItem('adbflowToken') || ''; } catch { return ''; }
 })();
+// ---- remembered UI state ----
+// Android can discard a backgrounded tab or PWA, and a reload used to drop the
+// active tab, the selected device and any unsaved builder work. Keep them in
+// localStorage so the app opens where the user left it.
+const UI_KEY = 'adbflowUi';
+function uiState() {
+  try { const v = JSON.parse(localStorage.getItem(UI_KEY) || '{}'); return (v && typeof v === 'object') ? v : {}; } catch { return {}; }
+}
+function saveUi(patch) {
+  try { localStorage.setItem(UI_KEY, JSON.stringify({ ...uiState(), ...patch })); } catch { /* storage full or blocked */ }
+}
+
 function withToken(path) {
   if (!accessToken) return path;
   return path + (path.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(accessToken);
@@ -78,6 +90,7 @@ function switchTab(name) {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.dataset.tab === name));
   document.querySelectorAll('.tabpane').forEach(x => x.classList.toggle('active', x.dataset.tab === name));
   if (name === 'templates' && !templatesLoaded) { templatesLoaded = true; loadTemplates(); }
+  saveUi({ tab: name });
   // on phones the navigation is a drawer, so close it after picking an entry
   if (!drawerMQ.matches) setNav(false);
 }
@@ -118,6 +131,7 @@ async function loadDevices() {
 }
 async function selectDevice(serial) {
   selectedSerial = serial;
+  saveUi({ serial });
   $('currentDevice').textContent = serial;
   $('mirrorPlaceholder').style.display = 'none';
   await loadDevices();
@@ -439,6 +453,13 @@ function closePairModal() {
 
 $('btnPair').onclick = openPairModal;
 $('btnClosePair').onclick = closePairModal;
+if ($('btnPairDone')) $('btnPairDone').onclick = closePairModal;
+// three more ways out of the pairing dialog, so a phone with the keyboard open
+// (or a card taller than the screen) can never trap the user in it
+$('pairModal').addEventListener('click', (e) => { if (e.target === $('pairModal')) closePairModal(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('pairModal').classList.contains('hidden')) closePairModal();
+});
 $('btnQrRetry').onclick = startQrSession;
 document.querySelectorAll('.pair-tab').forEach(b => { b.onclick = () => setPairMode(b.dataset.mode); });
 
@@ -635,6 +656,10 @@ function applyTriggerToolbar() {
 ['builderTriggerType','builderTriggerEvery','builderTriggerTime','builderTriggerCron','builderTriggerThreshold'].forEach(id => {
   $(id).addEventListener('change', () => { applyTriggerToolbar(); renderBuilder(); });
 });
+['builderName','builderScope','builderShotOnError'].forEach(id => {
+  const el = $(id); if (!el) return;
+  el.addEventListener(el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'input', saveDraft);
+});
 function newNode(type, x, y, params = {}) {
   nodeCounter++;
   const id = 'n' + nodeCounter;
@@ -686,6 +711,39 @@ function renderBuilder() {
       }
     };
   });
+  saveDraft();
+}
+
+// Persist the builder canvas (and the flow it belongs to) so a reload — or a
+// phone dropping the tab while it was in the background — does not lose work.
+function saveDraft() {
+  saveUi({
+    draft: {
+      flowId: currentFlowId || null,
+      enabled: !!currentFlowEnabled,
+      name: $('builderName').value,
+      scope: $('builderScope').value,
+      shot: $('builderShotOnError').checked,
+      nodes: builderNodes.map(n => ({ id: n.id, type: n.type, x: n.x, y: n.y, params: n.params || {} })),
+      edges: builderEdges.map(e => ({ from: e.from, to: e.to, branch: e.branch || 'default' })),
+      savedAt: new Date().toISOString(),
+    },
+  });
+}
+function restoreDraft(d) {
+  if (!d || !Array.isArray(d.nodes) || !d.nodes.length) return false;
+  builderNodes = d.nodes.map(n => ({ id: n.id, type: n.type, x: n.x, y: n.y, params: n.params || {} }));
+  builderEdges = Array.isArray(d.edges) ? d.edges.map(e => ({ from: e.from, to: e.to, branch: e.branch || 'default' })) : [];
+  currentFlowId = d.flowId || null;
+  currentFlowEnabled = !!d.enabled;
+  $('builderName').value = d.name || '';
+  $('builderScope').value = d.scope || 'selected';
+  $('builderShotOnError').checked = !!d.shot;
+  const maxN = builderNodes.map(n => parseInt(String(n.id).replace(/\D/g, '')) || 0);
+  nodeCounter = Math.max(nodeCounter, ...maxN, 0);
+  syncTriggerToolbar();
+  renderBuilder();
+  return true;
 }
 
 function renderEdges() {
@@ -814,7 +872,7 @@ canvas.addEventListener('mousemove', (e) => {
   if (el) { el.style.left = dragNode.x + 'px'; el.style.top = dragNode.y + 'px'; }
   renderEdges();
 });
-canvas.addEventListener('mouseup', () => { dragNode = null; });
+canvas.addEventListener('mouseup', () => { if (dragNode) { dragNode = null; saveDraft(); } });
 
 // palette: drag a node onto the canvas, or click a palette item to add one
 function freeSpot() {
@@ -1336,6 +1394,33 @@ async function fetchSkillMd() {
   if (!res.ok) throw new Error('HTTP ' + res.status);
   return await res.text();
 }
+// Clipboard with a fallback for phone/LAN pages: they are not a secure
+// context, so navigator.clipboard does not exist there. iOS also needs a
+// focused, selected field; keep it on-screen (transparent) so the selection is
+// real, and 16px+ so Safari does not zoom the page.
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* fall back below */ }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.position = 'fixed';
+  ta.style.top = '0';
+  ta.style.left = '0';
+  ta.style.width = '1px';
+  ta.style.height = '1px';
+  ta.style.padding = '0';
+  ta.style.border = '0';
+  ta.style.opacity = '0';
+  ta.style.fontSize = '16px';
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  try { ta.setSelectionRange(0, text.length); } catch { /* not fatal */ }
+  let copied = false;
+  try { copied = document.execCommand('copy'); } catch { copied = false; }
+  ta.remove();
+  return copied;
+}
 if ($('btnCopySkill')) $('btnCopySkill').onclick = async () => {
   const btn = $('btnCopySkill');
   const label = btn.textContent;
@@ -1343,32 +1428,7 @@ if ($('btnCopySkill')) $('btnCopySkill').onclick = async () => {
   btn.textContent = 'Copying…';
   try {
     const text = await fetchSkillMd();
-    let copied = false;
-    try { await navigator.clipboard.writeText(text); copied = true; } catch { /* fall back below */ }
-    if (!copied) {
-      // Phones on a LAN IP are not a secure context, so navigator.clipboard is
-      // unavailable there and this path is the only one. iOS needs a focused,
-      // selected, contentEditable field; keep it on-screen (transparent) so the
-      // selection is real, and 16px+ so Safari does not zoom the page.
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.setAttribute('readonly', '');
-      ta.style.position = 'fixed';
-      ta.style.top = '0';
-      ta.style.left = '0';
-      ta.style.width = '1px';
-      ta.style.height = '1px';
-      ta.style.padding = '0';
-      ta.style.border = '0';
-      ta.style.opacity = '0';
-      ta.style.fontSize = '16px';
-      document.body.appendChild(ta);
-      ta.focus();
-      ta.select();
-      try { ta.setSelectionRange(0, text.length); } catch { /* not fatal */ }
-      try { copied = document.execCommand('copy'); } catch { copied = false; }
-      ta.remove();
-    }
+    const copied = await copyText(text);
     showToast(copied
       ? `SKILL.md copied (${text.length.toLocaleString()} characters)`
       : 'Copy blocked by the browser — use Download SKILL.md instead');
@@ -1380,7 +1440,30 @@ if ($('btnCopySkill')) $('btnCopySkill').onclick = async () => {
   }
 };
 
+// ---- MCP server URL (for AI apps) ----
+if ($('mcpUrl')) {
+  const mcp = new URL('/mcp', location.origin);
+  const token = new URLSearchParams(location.search).get('token');
+  if (token) mcp.searchParams.set('token', token);
+  const mcpUrl = mcp.href;
+  $('mcpUrl').textContent = mcpUrl;
+  if ($('btnCopyMcp')) $('btnCopyMcp').onclick = async () => {
+    const btn = $('btnCopyMcp');
+    const label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Copying…';
+    const copied = await copyText(mcpUrl);
+    btn.disabled = false;
+    btn.textContent = label;
+    showToast(copied ? 'MCP URL copied' : 'Copy blocked — select the URL above');
+  };
+}
+
 // ---- init ----
+const bootUi = uiState();
+if (bootUi.draft) restoreDraft(bootUi.draft);
+if (bootUi.tab) switchTab(bootUi.tab);
+if (bootUi.serial) selectedSerial = bootUi.serial;
 refreshAdbStatus();
 loadDevices();
 loadFlows();

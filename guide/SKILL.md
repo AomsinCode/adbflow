@@ -40,6 +40,13 @@ canonical form AdbFlow's **Export JSON** writes.
 If the request is ambiguous about *which phone state* should trigger the flow, prefer a `manual` trigger plus a
 condition over guessing an event trigger.
 
+### If AdbFlow's MCP server is connected
+
+When your client lists `adbflow_*` tools, you do not need the user to import a file: call `adbflow_validate_flow` and
+then `adbflow_create_flow` with the same object (it is saved disabled, ready for review in the Flows tab). Use
+`adbflow_list_templates` + `adbflow_get_template` for working examples and `adbflow_list_devices` to pick a target
+serial. In that case pass the flow **as the tool argument** instead of printing a fenced JSON block.
+
 ---
 
 ## 1. The flow object

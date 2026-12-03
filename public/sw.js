@@ -38,7 +38,7 @@ self.addEventListener('fetch', (event) => {
   // live data, screenshots, logcat streams: always straight to the server.
   // /guide/ is docs that change with the app (SKILL.md is copied/downloaded), so
   // it must never be served from the shell cache — a cached copy goes stale.
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/guide/')) return;
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/guide/') || url.pathname === '/mcp') return;
 
   if (req.mode === 'navigate') {
     event.respondWith(

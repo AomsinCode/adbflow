@@ -323,6 +323,7 @@
           <a href="#g-plugins">Plugins</a>
           <a href="#g-token">Remote token</a>
           <a href="#g-skill">AI skill (SKILL.md)</a>
+          <a href="#g-mcp">MCP server (AI app)</a>
           <a href="#g-apps">Apps &amp; APK</a>
           <a href="#g-tools">Device tools</a>
           <a href="#g-phone">On a phone</a>
@@ -578,6 +579,21 @@
           want in plain words ("a flow that mutes the phone at 22:00"). Copy the JSON it returns, open the <em>Flows</em>
           tab and press <em>Import JSON</em> — it is validated on import and arrives disabled until you enable it.</div>
 
+        <h2 id="g-mcp">20. Let an AI app build flows for you (MCP)</h2>
+        <p>AdbFlow is also a <strong>Model Context Protocol server</strong>. Add the URL below as a custom remote (HTTP)
+          MCP server in any AI app that supports MCP, and it can read the flow skill, search the templates, validate a
+          graph and create the flow for you — no copy-paste.</p>
+        <p><code id="mcpUrl">http://127.0.0.1:8790/mcp</code></p>
+        <div class="guide-actions">
+          <button id="btnCopyMcp">Copy MCP URL</button>
+        </div>
+        <p>Tools it exposes: <code>adbflow_get_skill</code>, <code>adbflow_list_templates</code>,
+          <code>adbflow_get_template</code>, <code>adbflow_validate_flow</code>, <code>adbflow_create_flow</code>,
+          <code>adbflow_list_flows</code> and <code>adbflow_list_devices</code>. A flow created this way is saved
+          <em>disabled</em> in the <em>Flows</em> tab, so you can read every step before enabling it.</p>
+        <p class="note">If phone access is on, the URL needs the access token: the button adds <code>?token=…</code>
+          automatically when you are signed in through a token link.</p>
+
         <p class="guide-foot">Tip: press <em>Shell</em>, try the command, then paste it into a Shell node — that is the quickest
           way to turn any adb command into a reusable flow.</p>
       </article>
@@ -631,6 +647,10 @@
         <input id="connPort" placeholder="port" inputmode="numeric" />
         <button id="btnConnect">Connect</button>
       </div>
+    </div>
+
+    <div class="pair-foot">
+      <button id="btnPairDone">Done</button>
     </div>
   </div>
 </div>
