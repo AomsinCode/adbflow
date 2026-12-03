@@ -412,6 +412,12 @@ textarea { font-family: ui-monospace, Consolas, monospace; font-size: 12px; min-
   margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line);
   color: var(--muted); font-size: 13px;
 }
+.guide-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
+.guide-link {
+  font-size: 13px; text-decoration: none; padding: 5px 10px;
+  border: 1px solid var(--line); border-radius: var(--radius); color: var(--text);
+}
+.guide-link:hover { border-color: var(--primary); color: var(--primary); }
 @media (max-width: 899px) {
   .guide { padding: 14px 14px 20px; }
   .guide h1 { font-size: 20px; }

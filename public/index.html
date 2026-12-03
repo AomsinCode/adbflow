@@ -322,6 +322,7 @@
           <a href="#g-loops">Loops, sub-flows &amp; AI</a>
           <a href="#g-plugins">Plugins</a>
           <a href="#g-token">Remote token</a>
+          <a href="#g-skill">AI skill (SKILL.md)</a>
           <a href="#g-apps">Apps &amp; APK</a>
           <a href="#g-tools">Device tools</a>
           <a href="#g-phone">On a phone</a>
@@ -565,6 +566,17 @@
         <p>Flows can reboot phones, uninstall apps, clear data, delete files and change system settings — that is the point of a
           full adb controller. Test new flows on a spare device, keep flows that touch data disabled until you have read every
           node, and remember that scheduled flows keep running while the server is up.</p>
+
+        <h2 id="g-skill">19. Let an AI write flows for you</h2>
+        <p><code>guide/SKILL.md</code> is a complete, self-contained description of the flow format — every node type,
+          branch, trigger, variable and limit — written so an AI assistant can produce an import-ready flow for you.</p>
+        <div class="guide-actions">
+          <button id="btnCopySkill">Copy SKILL.md</button>
+          <a class="guide-link" href="/guide/SKILL.md" download="SKILL.md">Download SKILL.md</a>
+        </div>
+        <div class="guide-note">Paste it into your assistant as a skill, a system prompt or a project file, then ask for what you
+          want in plain words ("a flow that mutes the phone at 22:00"). Copy the JSON it returns, open the <em>Flows</em>
+          tab and press <em>Import JSON</em> — it is validated on import and arrives disabled until you enable it.</div>
 
         <p class="guide-foot">Tip: press <em>Shell</em>, try the command, then paste it into a Shell node — that is the quickest
           way to turn any adb command into a reusable flow.</p>

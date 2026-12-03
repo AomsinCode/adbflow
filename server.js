@@ -14,11 +14,14 @@ import { loadPlugins, listPlugins, pluginErrors } from './lib/plugins.js';
 
 const ROOT = path.dirname(path.resolve(process.env.ADBFLOW_ENTRY || process.argv[1] || 'server.js'));
 const PUBLIC_DIR = path.join(ROOT, 'public');
+const GUIDE_DIR = path.join(ROOT, 'guide');
 const PORT = Number(process.env.PORT) || 8790;
 const HOST = process.env.HOST || '127.0.0.1';
 const LAN_BOUND = HOST === '0.0.0.0' || HOST === '::';
+let APP_VERSION = '2.0.2';
+try { APP_VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version || APP_VERSION; } catch { /* keep the build-time default */ }
 
-const MIME = { '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.json':'application/json; charset=utf-8', '.webmanifest':'application/manifest+json; charset=utf-8', '.svg':'image/svg+xml', '.png':'image/png', '.ico':'image/x-icon' };
+const MIME = { '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.json':'application/json; charset=utf-8', '.webmanifest':'application/manifest+json; charset=utf-8', '.svg':'image/svg+xml', '.png':'image/png', '.ico':'image/x-icon', '.md':'text/markdown; charset=utf-8' };
 
 function sendJson(res, status, body) {
   const payload = JSON.stringify(body);
@@ -82,15 +85,21 @@ function lanAddresses() {
   const rank = (ip) => (ip.startsWith('192.168.') ? 0 : ip.startsWith('10.') ? 1 : /^172\.(1[6-9]|2\d|3[01])\./.test(ip) ? 2 : 3);
   return out.sort((x, y) => rank(x.address) - rank(y.address)).map((x) => x.address);
 }
+// HOST=0.0.0.0 does not guarantee a reachable bind: a Node --require preload or
+// an OS firewall can still leave the socket on loopback. Trust server.address().
+let LAN_LISTENING = false;
 function connectPage() {
-  const ips = LAN_BOUND ? lanAddresses() : [];
+  const ips = LAN_LISTENING ? lanAddresses() : [];
   const base = `http://${ips[0] || '127.0.0.1'}:${PORT}`;
   const url = ACCESS_TOKEN ? `${base}/?token=${encodeURIComponent(ACCESS_TOKEN)}` : `${base}/`;
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const alts = ips.slice(1).map((ip) => `<li><code>http://${esc(ip)}:${PORT}/</code> — same password, other adapter</li>`).join('');
+  const bindNote = LAN_BOUND && !LAN_LISTENING
+    ? `<p class="note"><code>HOST=0.0.0.0</code> was set, but Node only bound to 127.0.0.1 — something on this computer (a Node preload such as <code>NODE_OPTIONS</code>, or Windows Firewall) restricted the socket.</p>`
+    : '';
   const blocked = `<div class="warn"><b>Phone access is off.</b> This AdbFlow is bound to 127.0.0.1, so only this computer can reach it.
-      Close it and run <code>start-phone.bat</code> (Windows) or <code>./start-phone.sh</code> (macOS/Linux), then open this page again.</div>`;
-  const body = LAN_BOUND
+      Close it and run <code>start-phone.bat</code> (Windows) or <code>./start-phone.sh</code> (macOS/Linux), then open this page again.</div>${bindNote}`;
+  const body = LAN_LISTENING
     ? `<p class="lead">Scan this code with the phone camera. The phone opens AdbFlow on this computer, already unlocked.</p>
     <div id="qr" class="qr"></div>
     <p class="url"><a href="${esc(url)}">${esc(base)}</a></p>
@@ -175,7 +184,7 @@ const server = http.createServer(async (req, res) => {
       if (pathname === '/api/health') {
         const v = await adb.adbVersion();
         return sendJson(res, 200, {
-          ok: true, version: '2.0.0', adb: v,
+          ok: true, version: APP_VERSION, pid: process.pid, adb: v,
           settings: publicSettings(),
           devices: ctx.devices,
           flows: { total: store.loadFlows().length, activeRuns: activeRunIds().length, scheduled: scheduler.scheduledIds().length },
@@ -468,6 +477,26 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 500, { error: err?.message || 'Server error' });
     }
   }
+  // ---- guide/ (SKILL.md for AI assistants, plus any docs kept there) ----
+  if (pathname === '/guide' || pathname === '/guide/') {
+    res.writeHead(302, { Location: '/guide/SKILL.md', 'Cache-Control': 'no-store' });
+    return res.end();
+  }
+  if (pathname.startsWith('/guide/')) {
+    if (req.method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' });
+    const rel = decodeURIComponent(pathname.slice('/guide/'.length));
+    const filePath = path.join(GUIDE_DIR, rel);
+    if (!filePath.startsWith(GUIDE_DIR + path.sep)) return sendJson(res, 403, { error: 'Forbidden' });
+    return fs.readFile(filePath, (err, data) => {
+      if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Not found'); }
+      res.writeHead(200, {
+        'Content-Type': MIME[path.extname(filePath).toLowerCase()] || 'text/plain; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Content-Length': data.length,
+      });
+      res.end(data);
+    });
+  }
   if (pathname === '/connect') {
     if (req.method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' });
     if (!isLoopback(req)) {
@@ -514,7 +543,14 @@ function openInBrowser(url) {
 
 server.listen(PORT, HOST, () => {
   const shown = LAN_BOUND ? 'localhost' : HOST;
-  console.log(`AdbFlow v2.0.1 running at http://${shown}:${PORT}`);
+  const bound = server.address();
+  const onlyLoopback = !bound || bound.address === '127.0.0.1' || bound.address === '::1';
+  LAN_LISTENING = LAN_BOUND && !onlyLoopback;
+  console.log(`AdbFlow v${APP_VERSION} running at http://${shown}:${PORT} (listening on ${bound.address}:${bound.port})`);
+  if (LAN_BOUND && onlyLoopback) {
+    console.warn('WARNING: HOST=0.0.0.0 was requested but Node bound loopback only, so your phone cannot reach this server.');
+    console.warn('Check NODE_OPTIONS preloads and Windows Firewall, or start it from a plain terminal with start-phone.bat.');
+  }
   console.log(`data: ${path.join(ROOT, 'flows.json')} / runs.json / variables.json`);
   if (LAN_BOUND) {
     const ips = lanAddresses();
@@ -523,4 +559,17 @@ server.listen(PORT, HOST, () => {
     if (process.env.ADBFLOW_NO_OPEN !== '1') setTimeout(() => openInBrowser(`http://127.0.0.1:${PORT}/connect`), 500);
   }
   try { fs.writeFileSync(path.join(ROOT, 'server.pid'), String(process.pid)); } catch {}
+  // Windows lets a 0.0.0.0 bind and a 127.0.0.1 bind share a port, and the more
+  // specific one wins. An older AdbFlow left on loopback would then answer the
+  // browser (and /connect) instead of this instance, so say so plainly.
+  setTimeout(async () => {
+    try {
+      const r = await fetch(`http://127.0.0.1:${PORT}/api/health`);
+      const other = await r.json();
+      if (other && other.pid && other.pid !== process.pid) {
+        console.warn(`WARNING: another AdbFlow (pid ${other.pid}, v${other.version || '?'}) is already answering 127.0.0.1:${PORT}.`);
+        console.warn('Close that instance (or start with another PORT), or the browser and /connect will reach the old build.');
+      }
+    } catch { /* no other instance answering loopback */ }
+  }, 800).unref?.();
 });

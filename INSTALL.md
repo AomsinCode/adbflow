@@ -16,7 +16,7 @@ There is **no `npm install`** step: the app has zero dependencies and everything
 
 ## Computer (Windows / macOS / Linux)
 
-1. Download `adbflow-2.0.0.zip` (Windows/macOS) or `adbflow-2.0.0.tar.gz` (Linux/macOS) from
+1. Download `adbflow-2.0.2.zip` (Windows/macOS) or `adbflow-2.0.2.tar.gz` (Linux/macOS) from
    [Releases](https://github.com/AomsinCode/adbflow/releases/latest), or clone the repository.
 2. Extract it anywhere you can write (no administrator rights, nothing is installed system-wide).
 3. Start it:

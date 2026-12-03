@@ -1329,6 +1329,57 @@ if ('serviceWorker' in navigator) {
   });
 }
 
+// ---- AI skill (guide/SKILL.md) ----
+// The file is long, so it is fetched on demand and copied as plain text.
+async function fetchSkillMd() {
+  const res = await fetch('/guide/SKILL.md', { cache: 'no-store' });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return await res.text();
+}
+if ($('btnCopySkill')) $('btnCopySkill').onclick = async () => {
+  const btn = $('btnCopySkill');
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Copying…';
+  try {
+    const text = await fetchSkillMd();
+    let copied = false;
+    try { await navigator.clipboard.writeText(text); copied = true; } catch { /* fall back below */ }
+    if (!copied) {
+      // Phones on a LAN IP are not a secure context, so navigator.clipboard is
+      // unavailable there and this path is the only one. iOS needs a focused,
+      // selected, contentEditable field; keep it on-screen (transparent) so the
+      // selection is real, and 16px+ so Safari does not zoom the page.
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '0';
+      ta.style.left = '0';
+      ta.style.width = '1px';
+      ta.style.height = '1px';
+      ta.style.padding = '0';
+      ta.style.border = '0';
+      ta.style.opacity = '0';
+      ta.style.fontSize = '16px';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try { ta.setSelectionRange(0, text.length); } catch { /* not fatal */ }
+      try { copied = document.execCommand('copy'); } catch { copied = false; }
+      ta.remove();
+    }
+    showToast(copied
+      ? `SKILL.md copied (${text.length.toLocaleString()} characters)`
+      : 'Copy blocked by the browser — use Download SKILL.md instead');
+  } catch (e) {
+    showToast('Could not load SKILL.md: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+};
+
 // ---- init ----
 refreshAdbStatus();
 loadDevices();

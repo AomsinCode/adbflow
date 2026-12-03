@@ -1,6 +1,6 @@
 {
   "name": "adbflow",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Offline, dependency-free ADB workflow automation for Android: visual flows (triggers, conditions, actions), 276 ready-made templates, and mirror/apps/files/logcat/shell tools in one local web UI.",
   "type": "module",
   "license": "MIT",

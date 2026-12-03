@@ -17,10 +17,10 @@ Download the archive for your platform from [Releases](https://github.com/Aomsin
 
 | File | Use |
 | --- | --- |
-| `adbflow-2.0.0.zip` | Windows (also fine on macOS/Linux) |
-| `adbflow-2.0.0.tar.gz` | Linux, macOS |
+| `adbflow-2.0.2.zip` | Windows (also fine on macOS/Linux) |
+| `adbflow-2.0.2.tar.gz` | Linux, macOS |
 
-The archive contains the complete app in an `adbflow-2.0.0/` folder:
+The archive contains the complete app in an `adbflow-2.0.2/` folder:
 
 1. Extract it anywhere (no administrator rights, no installer, nothing is written outside that folder).
 2. Start it:
@@ -58,7 +58,7 @@ steps report `No device connected` in the run history instead of hanging.
 ## Run it
 
 ```bash
-cd adbflow-2.0.1
+cd adbflow-2.0.2
 node server.js
 ```
 
@@ -202,6 +202,14 @@ Templates are generated so the graphs stay consistent:
 node tools/gen-templates.mjs   # or: npm run templates
 ```
 
+## Let an AI write flows
+
+`guide/SKILL.md` is a complete, self-contained description of the flow format — every node type, param, branch,
+trigger, variable, limit and import rule — written so an AI assistant can author a flow for you. Copy it from the
+**Guide → 19. Let an AI write flows for you** buttons (or open `http://127.0.0.1:8790/guide/SKILL.md`), paste it
+into the assistant as a skill or system prompt, and describe what you want. Import the JSON it returns with
+**Flows → Import JSON**; it is validated on import and arrives disabled.
+
 ## Data files
 
 | File | Contents |
@@ -256,6 +264,7 @@ lib/store.js           JSON persistence for flows, runs, variables
 public/                UI: index.html, app.js, styles.css
 public/manifest.webmanifest, public/sw.js, public/icon-*.png   installable web app (no APK/Termux)
 INSTALL.md             computer + phone install walkthrough
+guide/SKILL.md         agent skill that teaches an AI to author flow JSON
 templates/flows.json   generated template library
 tools/gen-templates.mjs template generator
 ```

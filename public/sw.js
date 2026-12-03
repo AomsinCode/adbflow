@@ -1,7 +1,7 @@
 // AdbFlow service worker: caches the app shell so the installed window opens
 // offline. Device data always comes live from the local server, so /api/*
 // (including the SSE stream) is never cached or intercepted.
-const CACHE = 'adbflow-shell-v2';
+const CACHE = 'adbflow-shell-v3';
 const SHELL = [
   '/',
   '/index.html',
@@ -35,8 +35,10 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  // live data, screenshots, logcat streams: always straight to the server
-  if (url.pathname.startsWith('/api/')) return;
+  // live data, screenshots, logcat streams: always straight to the server.
+  // /guide/ is docs that change with the app (SKILL.md is copied/downloaded), so
+  // it must never be served from the shell cache — a cached copy goes stale.
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/guide/')) return;
 
   if (req.mode === 'navigate') {
     event.respondWith(
